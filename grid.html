@@ -898,12 +898,22 @@
       let groupMode = "genre"; // "genre" | "month"
       let activeYear = null; // null = defaultYear() で自動選択
 
-      // 初期表示の年度: 今年（日本時間）のデータがあれば今年、なければ今年以前で最新の年度、それもなければ最新の年度。
-      // 例: 2026年中は2026年、2027年1月1日からは2027年が初期表示になる（翌年分を先に登録しても切り替わらない）。
-      function defaultYear(years) {
+      // 初期表示の年度:
+      //  - 今年（日本時間）のデータがあれば今年。ただし今年の日程が決まっているキャンプがすべて終わっていて、
+      //    次の年度のデータがあれば、次の年度を表示する（例: 2026年の秋季キャンプがすべて終わった12月は2027年）。
+      //    日程未定（startDate なし）のキャンプは判定に数えない。
+      //  - 今年のデータがなければ、今年以前で最新の年度。それもなければ最新の年度。
+      function defaultYear(years, items) {
         if (!years.length) return null;
-        const thisYear = new Date(Date.now() + 9 * 3600 * 1000).getUTCFullYear();
-        if (years.includes(thisYear)) return thisYear;
+        const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+        const thisYear = Number(today.slice(0, 4));
+        if (years.includes(thisYear)) {
+          const dated = (items || []).filter((it) => yearOf(it) === thisYear && it.startDate);
+          const allEnded = dated.length > 0 && dated.every((it) => (it.endDate || it.startDate) < today);
+          const later = years.filter((y) => y > thisYear);
+          if (allEnded && later.length) return Math.min(...later);
+          return thisYear;
+        }
         const past = years.filter((y) => y < thisYear);
         return past.length ? Math.max(...past) : Math.max(...years);
       }
@@ -916,7 +926,7 @@
 
       function renderYearToggle(items) {
         const years = [...new Set(items.map(yearOf).filter(Boolean))].sort((a, b) => b - a);
-        if (activeYear == null || !years.includes(activeYear)) activeYear = defaultYear(years);
+        if (activeYear == null || !years.includes(activeYear)) activeYear = defaultYear(years, items);
         const el = document.getElementById("yearToggle");
         el.style.display = years.length ? "" : "none";
         el.innerHTML = years
