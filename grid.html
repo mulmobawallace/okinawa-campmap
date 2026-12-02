@@ -376,6 +376,43 @@
         height: 1px;
         background: var(--line);
       }
+      /* 終了したキャンプの開閉（最初は畳んだ状態） */
+      details.ended-group > summary {
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+        border-radius: 8px;
+        padding: 10px 4px;
+        margin: 8px 0 0;
+        font-size: 13px;
+      }
+      details.ended-group > summary::-webkit-details-marker {
+        display: none;
+      }
+      details.ended-group > summary:hover {
+        color: #fff;
+      }
+      details.ended-group > summary::before {
+        content: "▸";
+        display: inline-block;
+        width: 1em;
+        transition: transform 0.15s;
+      }
+      details.ended-group[open] > summary::before {
+        transform: rotate(90deg);
+      }
+      details.ended-group > summary .hint {
+        font-weight: 600;
+        color: var(--muted);
+        opacity: 0.8;
+      }
+      details.ended-group[open] > .grid {
+        margin-top: 8px;
+      }
+      details.ended-group > summary:focus-visible {
+        outline: 2px solid #60a5fa;
+        outline-offset: 2px;
+      }
 
       /* --- カレンダー（1か月表示） --- */
       .cal-wrap {
@@ -956,7 +993,11 @@
         return html;
       }
 
-      // ジャンルなどの1セクション。これからのキャンプを先に、終了したキャンプは「終了したキャンプ」の見出しの下にグレーで並べる。
+      // 「終了したキャンプ」を開いているセクション（見出し名で記録）。最初はすべて畳んだ状態。
+      // 絞り込みや年度を変えて画面を描き直しても、開いた状態を保つ。
+      const openEnded = new Set();
+
+      // ジャンルなどの1セクション。これからのキャンプを先に、終了したキャンプは「終了したキャンプ」の開閉部品の中にグレーで並べる。
       function sectionHtml(barHtml, titleText, list, extraClass) {
         list.sort(byStatusThenDate);
         const active = list.filter((it) => statusOf(it) !== "ended");
@@ -965,8 +1006,11 @@
         html += '<div class="genre-title">' + barHtml + esc(titleText) + ' <span class="count">' + list.length + "件</span></div>";
         if (active.length) html += '<div class="grid">' + active.map(cardHtml).join("") + "</div>";
         if (ended.length) {
-          html += '<div class="sub-label">終了したキャンプ（' + ended.length + "件）</div>";
+          const isOpen = openEnded.has(titleText);
+          html += '<details class="ended-group" data-key="' + esc(titleText) + '"' + (isOpen ? " open" : "") + ">";
+          html += '<summary class="sub-label">終了したキャンプ（' + ended.length + '件）<span class="hint">' + (isOpen ? "閉じる" : "表示する") + "</span></summary>";
           html += '<div class="grid">' + ended.map(cardHtml).join("") + "</div>";
+          html += "</details>";
         }
         html += "</section>";
         return html;
@@ -1231,6 +1275,15 @@
             calMonth = el.dataset.month;
             render(itemsCache);
           };
+        });
+        // 終了したキャンプの開閉を記録し、見出しの「表示する／閉じる」を切り替える
+        main.querySelectorAll("details.ended-group").forEach((d) => {
+          d.addEventListener("toggle", () => {
+            if (d.open) openEnded.add(d.dataset.key);
+            else openEnded.delete(d.dataset.key);
+            const hint = d.querySelector("summary .hint");
+            if (hint) hint.textContent = d.open ? "閉じる" : "表示する";
+          });
         });
       }
 
