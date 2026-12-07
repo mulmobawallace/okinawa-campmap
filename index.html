@@ -233,6 +233,74 @@
         background: var(--jleague);
         color: #04140c;
       }
+      /* --- ご意見・ご要望（Google フォームの埋め込み。押すと開く） --- */
+      .feedback {
+        width: 100%;
+        margin-top: 36px;
+        background: var(--card-bg);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 22px 22px 20px;
+        text-align: left;
+      }
+      .feedback h2 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        font-weight: 800;
+        color: #fff;
+      }
+      .feedback p {
+        margin: 0 0 14px;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+      .feedback details > summary {
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        user-select: none;
+        font-size: 14px;
+        font-weight: 800;
+        color: #fff;
+        background: linear-gradient(90deg, var(--npb), #6366f1);
+        border-radius: 999px;
+        padding: 10px 22px;
+        box-shadow: 0 0 18px -4px rgba(99, 102, 241, 0.8);
+      }
+      .feedback details > summary::-webkit-details-marker {
+        display: none;
+      }
+      .feedback details > summary:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+      .feedback details[open] > summary {
+        background: transparent;
+        border: 1px solid var(--line);
+        box-shadow: none;
+        color: var(--ink);
+      }
+      .feedback .newtab {
+        display: inline-block;
+        margin-top: 12px;
+        font-size: 12.5px;
+        color: #9ec5ff;
+      }
+      .feedback .form-frame {
+        margin-top: 16px;
+        background: #fff;
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .feedback iframe {
+        display: block;
+        width: 100%;
+        height: 860px;
+        border: 0;
+      }
       footer {
         position: relative;
         z-index: 1;
@@ -248,6 +316,12 @@
         }
         main {
           padding: 40px 18px 40px;
+        }
+        .feedback {
+          padding: 18px 14px 16px;
+        }
+        .feedback iframe {
+          height: 1060px;
         }
       }
     </style>
@@ -293,7 +367,37 @@
           <span class="card-cta">MAP を開く</span>
         </a>
       </div>
+
+      <section class="feedback" id="feedback">
+        <h2>💬 ご意見・ご要望</h2>
+        <p>「このチームも載せてほしい」「情報が古い」「こんな機能がほしい」など、お気軽にお寄せください。今後の更新の参考にさせていただきます。</p>
+        <details id="feedbackDetails">
+          <summary>✏️ フォームを開く</summary>
+          <div class="form-frame">
+            <!-- 開いたときに読み込む（トップページの表示を遅くしないため） -->
+            <iframe
+              id="feedbackFrame"
+              title="ご意見・ご要望フォーム"
+              data-src="https://docs.google.com/forms/d/e/1FAIpQLScX8zhDhPUJUweFQM1yDGYhOQdx0X4Ya3YnShNuuRNx1PJaKQ/viewform?embedded=true"
+              loading="lazy"
+            >読み込んでいます…</iframe>
+          </div>
+        </details>
+        <a class="newtab" href="https://docs.google.com/forms/d/e/1FAIpQLScX8zhDhPUJUweFQM1yDGYhOQdx0X4Ya3YnShNuuRNx1PJaKQ/viewform" target="_blank" rel="noopener">↗ 新しいタブでフォームを開く</a>
+      </section>
     </main>
+    <script>
+      // フォームは「フォームを開く」を押したときに初めて読み込む。開いたら「閉じる」に表示を変える。
+      (function () {
+        var d = document.getElementById("feedbackDetails");
+        var f = document.getElementById("feedbackFrame");
+        var s = d.querySelector("summary");
+        d.addEventListener("toggle", function () {
+          if (d.open && !f.getAttribute("src")) f.setAttribute("src", f.getAttribute("data-src"));
+          s.textContent = d.open ? "✕ フォームを閉じる" : "✏️ フォームを開く";
+        });
+      })();
+    </script>
 
     <footer>沖縄キャンプまとめ &middot; データは公開情報をもとに作成</footer>
   </body>
