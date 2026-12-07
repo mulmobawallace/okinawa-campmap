@@ -349,7 +349,7 @@
       <h1>沖縄キャンプ<span class="accent">まとめ</span></h1>
       <p class="year-note">2026年シーズン以降、毎年更新</p>
       <p class="sub">
-        プロ野球（NPB・KBO・CPBL）と J リーグ、<span class="count">28チーム</span>の沖縄キャンプ情報を1つに集約。
+        プロ野球（NPB・KBO・CPBL）と J リーグ、<span class="count" id="teamCount">35チーム</span>の沖縄キャンプ情報を1つに集約。
         開催市町村・球場・日程・駐車場情報まで、まとめてチェックできます。
       </p>
 
@@ -400,5 +400,22 @@
     </script>
 
     <footer>沖縄キャンプまとめ &middot; データは公開情報をもとに作成</footer>
+    <script>
+      // 紹介文の「◯チーム」を data.json から自動で数える。
+      // 同じチームの春季・夏・秋季キャンプや会場違いは1チームとして数える（「（秋季キャンプ・名護）」などの補足を外して比べる）。
+      // 読み込みに失敗したときは、HTML に書いてある数のまま表示する。
+      fetch("data.json")
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (items) {
+          var teams = {};
+          items.forEach(function (it) {
+            var name = String(it.name || it.id).replace(/（[^）]*）/g, "").trim();
+            if (name) teams[name] = true;
+          });
+          var n = Object.keys(teams).length;
+          if (n > 0) document.getElementById("teamCount").textContent = n + "チーム";
+        })
+        .catch(function () {});
+    </script>
   </body>
 </html>
