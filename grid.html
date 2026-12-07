@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>キャンプ一覧 | 沖縄スポーツキャンプまとめ</title>
-    <meta name="description" content="沖縄のプロ野球・Jリーグのキャンプを一覧で紹介。開催中のキャンプを先頭に表示し、ジャンル別・カレンダーで日程、球場、公開情報、公式サイトを確認できます。" />
+    <meta name="description" content="沖縄のスポーツキャンプ・合宿を一覧で紹介。プロ野球・Jリーグから代表チーム、大学・実業団まで、開催中のキャンプを先頭に、区分別・競技別・カレンダーで日程、会場、公開情報を確認できます。" />
     <link rel="canonical" href="https://camp.okinawa-smz.com/grid.html" />
     <style>
       :root {
@@ -264,6 +264,21 @@
         font-weight: 800;
         line-height: 1.25;
         color: #fff;
+      }
+      .card .sport {
+        font-size: 12px;
+        font-weight: 700;
+        color: #e2e8f0;
+      }
+      .sport-select {
+        background: var(--card-bg);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
       }
       .card .muni {
         font-size: 12px;
@@ -874,16 +889,11 @@
       <h1>沖縄スポーツキャンプ図鑑</h1>
       <div class="mode-toggle" id="yearToggle"></div>
       <div class="mode-toggle" id="modeToggle">
-        <button class="mode-btn on" data-mode="genre">ジャンル別</button>
+        <button class="mode-btn on" data-mode="genre">区分別</button>
         <button class="mode-btn" data-mode="month">カレンダー</button>
       </div>
-      <div class="chips" id="chips">
-        <button class="chip NPB on" data-genre="NPB">NPB</button>
-        <button class="chip KBO on" data-genre="KBO">KBO</button>
-        <button class="chip CPBL on" data-genre="CPBL">CPBL</button>
-        <button class="chip Jリーグ on" data-genre="Jリーグ">Jリーグ</button>
-        <button class="chip その他 on" data-genre="その他">その他</button>
-      </div>
+      <div class="chips" id="chips"></div>
+      <select class="sport-select" id="sportSelect" aria-label="競技で絞り込む"></select>
       <div style="flex:1"></div>
       <a class="home" href="index.html">🏠 トップ</a>
       <a class="nav" href="map.html">🗺️ 地図表示</a>
@@ -898,9 +908,56 @@
     </div>
 
     <script>
-      const GENRE_ORDER = ["NPB", "KBO", "CPBL", "Jリーグ", "その他"];
-      const GENRE_COLOR = { NPB: "#2563eb", KBO: "#ea580c", CPBL: "#dc2626", Jリーグ: "#16a34a", その他: "#7c3aed" };
+      // 区分の設定（並び順・色）。ボタン・カード・カレンダーの色はここから自動で作る。
+      //   light = ボタンやカードの色、dark = 見出しの線・カレンダーの点などの濃い色、text = light の上に載せる文字色
+      const GENRES = [
+        { key: "NPB", light: "#3b82f6", dark: "#2563eb", text: "#fff" },
+        { key: "KBO", light: "#fb923c", dark: "#ea580c", text: "#fff" },
+        { key: "CPBL", light: "#f87171", dark: "#dc2626", text: "#fff" },
+        { key: "Jリーグ", light: "#34d399", dark: "#16a34a", text: "#04140c" },
+        { key: "国内トップリーグ", light: "#22d3ee", dark: "#0891b2", text: "#04161a" },
+        { key: "代表チーム", light: "#facc15", dark: "#ca8a04", text: "#1a1404" },
+        { key: "大学", light: "#f472b6", dark: "#db2777", text: "#fff" },
+        { key: "実業団・個人・その他", light: "#c084fc", dark: "#7c3aed", text: "#fff" },
+      ];
+      const GENRE_ORDER = GENRES.map((g) => g.key);
+      const GENRE_COLOR = Object.fromEntries(GENRES.map((g) => [g.key, g.dark]));
+      const OTHER_GENRE = "実業団・個人・その他"; // 区分が空・不明なときの入れ先
+      function genreOf(it) {
+        return GENRE_ORDER.includes(it.genre) ? it.genre : OTHER_GENRE;
+      }
+      // 競技（表示順とアイコン）
+      const SPORT_ICON = { 野球: "⚾", サッカー: "⚽", 陸上: "🏃", バレーボール: "🏐", バスケットボール: "🏀", ラグビー: "🏉", ソフトボール: "🥎", ゴルフ: "⛳", スキー: "🎿", スケート: "⛸️", 水泳: "🏊", 自転車: "🚴", トライアスロン: "🏅", その他: "🏅" };
+      const SPORT_ORDER = Object.keys(SPORT_ICON);
+      let activeSport = ""; // "" = すべての競技
+
+      // 区分ごとの色の CSS を作って差し込む
+      (function () {
+        function rgba(hex, a) {
+          const n = parseInt(hex.slice(1), 16);
+          return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+        }
+        let css = "";
+        for (const g of GENRES) {
+          const k = "." + CSS.escape(g.key);
+          css += ".chip" + k + "{background:" + g.light + ";color:" + g.text + "}";
+          css += ".chip" + k + ".on{box-shadow:0 0 14px -2px " + g.light + "}";
+          css += ".card" + k + "{border-color:" + rgba(g.light, 0.35) + ";background:linear-gradient(180deg," + rgba(g.light, 0.12) + ",var(--card-bg) 60%)}";
+          css += ".card" + k + ":hover{border-color:" + g.light + ";box-shadow:0 0 24px -4px " + g.light + "}";
+          css += ".card" + k + " .dates{background:" + g.light + ";color:" + g.text + "}";
+          css += ".cal-bar" + k + "{background:" + g.light + ";color:" + g.text + "}";
+        }
+        const st = document.createElement("style");
+        st.textContent = css;
+        document.head.appendChild(st);
+      })();
+
       let activeGenres = new Set(GENRE_ORDER);
+
+      // 区分の絞り込みボタンを作る
+      document.getElementById("chips").innerHTML = GENRES.map(
+        (g) => "<button class=\"chip " + g.key + " on\" data-genre=\"" + g.key + "\">" + g.key + "</button>",
+      ).join("");
       let itemsCache = [];
       let itemsById = {};
       let groupMode = "genre"; // "genre" | "month"
@@ -991,10 +1048,11 @@
       }
 
       function cardHtml(it) {
-        const g = GENRE_ORDER.includes(it.genre) ? it.genre : "その他";
+        const g = genreOf(it);
         const ended = statusOf(it) === "ended";
         let html = '<div class="card ' + g + (ended ? " ended" : "") + '" data-id="' + esc(it.id) + '">';
         html += '<div class="name">' + esc(it.name || it.id) + "</div>";
+        if (it.sport) html += '<div class="sport">' + (SPORT_ICON[it.sport] || "🏅") + " " + esc(it.sport) + "</div>";
         html += statusBadge(it);
         if (it.municipality) html += '<div class="muni">📍 ' + esc(it.municipality) + "</div>";
         html += '<div class="dates">' + esc(dateRange(it)) + "</div>";
@@ -1015,7 +1073,7 @@
       // 絞り込みや年度を変えて画面を描き直しても、開いた状態を保つ。
       const openEnded = new Set();
 
-      // ジャンルなどの1セクション。これからのキャンプを先に、終了したキャンプは「終了したキャンプ」の開閉部品の中にグレーで並べる。
+      // 区分などの1セクション。これからのキャンプを先に、終了したキャンプは「終了したキャンプ」の開閉部品の中にグレーで並べる。
       function sectionHtml(barHtml, titleText, list, extraClass) {
         list.sort(byStatusThenDate);
         const active = list.filter((it) => statusOf(it) !== "ended");
@@ -1159,7 +1217,7 @@
 
           let barsHtml = "";
           for (const ev of events) {
-            const g = GENRE_ORDER.includes(ev.it.genre) ? ev.it.genre : "その他";
+            const g = genreOf(ev.it);
             const cls = ["cal-bar", g];
             if (ev.contLeft) cls.push("cont-left");
             if (ev.contRight) cls.push("cont-right");
@@ -1236,7 +1294,7 @@
         html += '<div class="cal-list"><h3>' + m + "月のキャンプ（" + monthItems.length + "件）</h3>";
         if (!monthItems.length) html += '<div class="cal-empty">この月のキャンプはありません。</div>';
         for (const it of monthItems) {
-          const g = GENRE_ORDER.includes(it.genre) ? it.genre : "その他";
+          const g = genreOf(it);
           html +=
             '<div class="cal-row' + (statusOf(it) === "ended" ? " ended" : "") + '" data-id="' + esc(it.id) + '">' +
             '<span class="dot" style="background:' + GENRE_COLOR[g] + '"></span>' +
@@ -1256,11 +1314,11 @@
           return;
         }
         renderYearToggle(items);
-        const visible = items.filter((it) => (activeYear == null || yearOf(it) === activeYear) && activeGenres.has(GENRE_ORDER.includes(it.genre) ? it.genre : "その他"));
+        const visible = items.filter((it) => (activeYear == null || yearOf(it) === activeYear) && activeGenres.has(genreOf(it)) && (!activeSport || it.sport === activeSport));
 
         let html = "";
         if (groupMode === "genre") {
-          // 開催中のキャンプはジャンルに関係なく一番上にまとめる
+          // 開催中のキャンプは区分に関係なく一番上にまとめる
           const live = visible.filter((it) => statusOf(it) === "ongoing");
           if (live.length) {
             live.sort((a, b) => (a.endDate || "9999").localeCompare(b.endDate || "9999"));
@@ -1269,7 +1327,7 @@
           }
           const byGenre = {};
           for (const g of GENRE_ORDER) byGenre[g] = [];
-          for (const it of visible) if (statusOf(it) !== "ongoing") byGenre[GENRE_ORDER.includes(it.genre) ? it.genre : "その他"].push(it);
+          for (const it of visible) if (statusOf(it) !== "ongoing") byGenre[genreOf(it)].push(it);
           for (const g of GENRE_ORDER) {
             const list = byGenre[g];
             if (!list.length) continue;
@@ -1309,7 +1367,8 @@
         const it = itemsById[id];
         if (!it) return;
         let html = '<div class="name">' + esc(it.name || it.id) + "</div>";
-        html += '<div class="row"><b>ジャンル:</b> ' + esc(it.genre || "") + "</div>";
+        html += '<div class="row"><b>区分:</b> ' + esc(it.genre || "") + "</div>";
+        if (it.sport) html += '<div class="row"><b>競技:</b> ' + (SPORT_ICON[it.sport] || "🏅") + " " + esc(it.sport) + "</div>";
         if (it.municipality || it.venue) html += '<div class="row"><b>場所:</b> ' + esc(it.municipality || "") + (it.venue ? " / " + esc(it.venue) : "") + "</div>";
         const dr = dateRange(it);
         if (dr) html += '<div class="row"><b>日程:</b> ' + esc(dr) + "</div>";
@@ -1362,6 +1421,17 @@
         render(itemsCache);
       });
 
+      // 競技の絞り込みメニュー（データにある競技だけを並べる）
+      function renderSportSelect(items) {
+        const sel = document.getElementById("sportSelect");
+        const present = SPORT_ORDER.filter((sp) => items.some((it) => it.sport === sp));
+        sel.innerHTML = '<option value="">すべての競技</option>' + present.map((sp) => '<option value="' + sp + '"' + (sp === activeSport ? " selected" : "") + ">" + SPORT_ICON[sp] + " " + sp + "</option>").join("");
+      }
+      document.getElementById("sportSelect").addEventListener("change", (e) => {
+        activeSport = e.target.value;
+        render(itemsCache);
+      });
+
       async function load() {
         const res = await fetch("data.json");
         if (!res.ok) throw new Error("読み込み失敗 (" + res.status + ")");
@@ -1371,6 +1441,7 @@
       async function main() {
         itemsCache = await load();
         itemsById = Object.fromEntries(itemsCache.map((it) => [it.id, it]));
+        renderSportSelect(itemsCache);
         render(itemsCache);
       }
 

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>キャンプ地図 | 沖縄スポーツキャンプまとめ</title>
-    <meta name="description" content="沖縄のプロ野球・Jリーグのキャンプ地を地図で表示。開催中のキャンプは大きなピンで目立たせ、球場の場所や日程をタップしてすぐ確認できます。" />
+    <meta name="description" content="沖縄のスポーツキャンプ・合宿の開催地を地図で表示。プロ野球・Jリーグから代表チーム、大学・実業団まで、開催中のキャンプは大きなピンで目立たせ、会場や日程をタップしてすぐ確認できます。" />
     <link rel="canonical" href="https://camp.okinawa-smz.com/map.html" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
@@ -384,13 +384,8 @@
     <header>
       <h1>沖縄スポーツキャンプ地図</h1>
       <select id="yearSelect" title="年度" style="font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1"></select>
-      <div class="legend" id="legend">
-        <label><input type="checkbox" data-genre="NPB" checked /><span class="dot NPB"></span>NPB</label>
-        <label><input type="checkbox" data-genre="KBO" checked /><span class="dot KBO"></span>KBO</label>
-        <label><input type="checkbox" data-genre="CPBL" checked /><span class="dot CPBL"></span>CPBL</label>
-        <label><input type="checkbox" data-genre="Jリーグ" checked /><span class="dot Jリーグ"></span>Jリーグ</label>
-        <label><input type="checkbox" data-genre="その他" checked /><span class="dot その他"></span>その他</label>
-      </div>
+      <div class="legend" id="legend"></div>
+      <select id="sportSelect" aria-label="競技で絞り込む" style="font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1"></select>
       <label class="live-only" id="liveOnlyLabel"><input type="checkbox" id="liveOnly" />開催中のみ表示</label>
       <div class="spacer"></div>
       <a class="home" href="index.html">🏠 トップ</a>
@@ -402,7 +397,31 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-      const GENRE_COLOR = { NPB: "#2563eb", KBO: "#ea580c", CPBL: "#dc2626", Jリーグ: "#16a34a", その他: "#64748b" };
+      // 区分の設定（並び順・ピンの色）
+      const GENRES = [
+        { key: "NPB", color: "#2563eb" },
+        { key: "KBO", color: "#ea580c" },
+        { key: "CPBL", color: "#dc2626" },
+        { key: "Jリーグ", color: "#16a34a" },
+        { key: "国内トップリーグ", color: "#0891b2" },
+        { key: "代表チーム", color: "#ca8a04" },
+        { key: "大学", color: "#db2777" },
+        { key: "実業団・個人・その他", color: "#7c3aed" },
+      ];
+      const GENRE_ORDER = GENRES.map((g) => g.key);
+      const GENRE_COLOR = Object.fromEntries(GENRES.map((g) => [g.key, g.color]));
+      const OTHER_GENRE = "実業団・個人・その他"; // 区分が空・不明なときの入れ先
+      function genreOf(it) {
+        return GENRE_ORDER.includes(it.genre) ? it.genre : OTHER_GENRE;
+      }
+      const SPORT_ICON = { 野球: "⚾", サッカー: "⚽", 陸上: "🏃", バレーボール: "🏐", バスケットボール: "🏀", ラグビー: "🏉", ソフトボール: "🥎", ゴルフ: "⛳", スキー: "🎿", スケート: "⛸️", 水泳: "🏊", 自転車: "🚴", トライアスロン: "🏅", その他: "🏅" };
+      const SPORT_ORDER = Object.keys(SPORT_ICON);
+      let activeSport = ""; // "" = すべての競技
+
+      // 区分の表示切り替え（チェックボックス）を作る
+      document.getElementById("legend").innerHTML = GENRES.map(
+        (g) => '<label><input type="checkbox" data-genre="' + g.key + '" checked /><span class="dot" style="background:' + g.color + '"></span>' + g.key + "</label>",
+      ).join("");
 
       const map = L.map("map").setView([26.35, 127.85], 10);
       // Esri World Street Map: a free, colorful basemap that does not
@@ -452,7 +471,7 @@
         return { cls: "soon", text: "日程未定" };
       }
 
-      // 開催中かどうかで色分けするのは、今年の年度を表示しているときだけ（他の年度は従来どおりジャンルの色）
+      // 開催中かどうかで色分けするのは、今年の年度を表示しているときだけ（他の年度は従来どおり区分の色）
       function statusStyling() {
         return activeYear === THIS_YEAR;
       }
@@ -468,7 +487,7 @@
 
       const PIN_SIZE = { live: 24, soon: 13, ended: 11, plain: 16 };
       function icon(it) {
-        const color = GENRE_COLOR[it.genre] || GENRE_COLOR["その他"];
+        const color = GENRE_COLOR[genreOf(it)];
         const kind = pinKind(it);
         const size = PIN_SIZE[kind];
         return L.divIcon({
@@ -493,10 +512,11 @@
       }
 
       function popupViewHtml(it) {
-        const badge = GENRE_COLOR[it.genre] || GENRE_COLOR["その他"];
+        const badge = GENRE_COLOR[genreOf(it)];
         let html = '<div class="lp">';
         html += '<div class="title">' + esc(it.name || it.id) + "</div>";
         html += '<div class="badge" style="background:' + badge + '">' + esc(it.genre || "") + "</div>";
+        if (it.sport) html += '<span class="st soon">' + (SPORT_ICON[it.sport] || "🏅") + " " + esc(it.sport) + "</span>";
         if (statusStyling()) {
           const st = statusLabel(it);
           html += '<span class="st ' + st.cls + '">' + esc(st.text) + "</span>";
@@ -597,14 +617,14 @@
         html += '<div class="body">';
         if (!live.length) html += '<div class="none">今日開催中のキャンプはありません</div>';
         for (const it of live) {
-          const color = GENRE_COLOR[it.genre] || GENRE_COLOR["その他"];
+          const color = GENRE_COLOR[genreOf(it)];
           html +=
             '<div class="item" data-id="' + esc(it.id) + '"><i style="background:' + color + '"></i><div>' + esc(shortName(it)) +
             "<small>" + esc(it.municipality || "") + "・" + esc(statusLabel(it).text) + "</small></div></div>";
         }
         html +=
           '<div class="key"><span><b style="width:14px;height:14px;background:#22c55e;box-shadow:0 0 0 2px #bbf7d0"></b>開催中（大きく点滅）</span>' +
-          '<span><b style="width:10px;height:10px;background:#cbd5e1;border:2px solid #64748b"></b>これから（縁がジャンルの色）</span>' +
+          '<span><b style="width:10px;height:10px;background:#cbd5e1;border:2px solid #64748b"></b>これから（縁が区分の色）</span>' +
           '<span><b style="width:9px;height:9px;background:#9ca3af;opacity:.6"></b>終了</span></div>';
         html += "</div>";
         div.innerHTML = html;
@@ -615,8 +635,9 @@
         const liveOnly = document.getElementById("liveOnly").checked && statusStyling();
         document.getElementById("liveOnlyLabel").style.display = statusStyling() ? "" : "none";
         const yearItems = allItems.filter((it) => activeYear == null || yearOf(it) === activeYear);
-        const items = yearItems.filter((it) => !liveOnly || statusOf(it) === "ongoing");
-        renderLivePanel(yearItems.filter((it) => !hiddenGenres.has(it.genre)));
+        const sportItems = yearItems.filter((it) => !activeSport || it.sport === activeSport);
+        const items = sportItems.filter((it) => !liveOnly || statusOf(it) === "ongoing");
+        renderLivePanel(sportItems.filter((it) => !hiddenGenres.has(genreOf(it))));
         markerLayer.clearLayers();
         for (const k in markersById) delete markersById[k];
         const withCoords = items.filter((it) => typeof it.lat === "number" && typeof it.lng === "number" && !isNaN(it.lat) && !isNaN(it.lng));
@@ -637,7 +658,7 @@
               lat += Math.cos(angle) * 0.0018;
               lng += Math.sin(angle) * 0.0018;
             }
-            if (hiddenGenres.has(it.genre)) return;
+            if (hiddenGenres.has(genreOf(it))) return;
             const kind = pinKind(it);
             // 開催中は手前、終了は一番奥に表示する
             const marker = L.marker([lat, lng], { icon: icon(it), zIndexOffset: kind === "live" ? 1000 : kind === "ended" ? -1000 : 0 });
@@ -667,8 +688,20 @@
         return res.json();
       }
 
+      // 競技の絞り込みメニュー（データにある競技だけを並べる）
+      function renderSportSelect(items) {
+        const sel = document.getElementById("sportSelect");
+        const present = SPORT_ORDER.filter((sp) => items.some((it) => it.sport === sp));
+        sel.innerHTML = '<option value="">すべての競技</option>' + present.map((sp) => '<option value="' + sp + '"' + (sp === activeSport ? " selected" : "") + ">" + SPORT_ICON[sp] + " " + sp + "</option>").join("");
+      }
+      document.getElementById("sportSelect").addEventListener("change", (e) => {
+        activeSport = e.target.value;
+        renderMarkers(itemsCache);
+      });
+
       async function main() {
         itemsCache = await load();
+        renderSportSelect(itemsCache);
         renderMarkers(itemsCache);
       }
 
